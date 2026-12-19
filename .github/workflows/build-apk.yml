@@ -1,0 +1,67 @@
+name: Build Android APK and Flutter Web
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Prepare Android and Web platforms when missing
+        shell: bash
+        run: |
+          if [ ! -d android ] || [ ! -d web ]; then
+            flutter create --no-pub --platforms=android,web --org com.iraqcarznz --project-name iraq_car_znz /tmp/iraq_car_scaffold
+            if [ ! -d android ]; then cp -R /tmp/iraq_car_scaffold/android ./android; fi
+            if [ ! -d web ]; then cp -R /tmp/iraq_car_scaffold/web ./web; fi
+          fi
+
+      - name: Install Flutter packages
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release --android-skip-build-dependency-validation
+
+      - name: Build Flutter Web app
+        run: flutter build web --release
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: iraq-car-znz-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: Upload Flutter Web app
+        uses: actions/upload-artifact@v4
+        with:
+          name: iraq-car-znz-flutter-web
+          path: build/web/
+          if-no-files-found: error
+
+      - name: Upload Arabic marketing website and admin panel
+        uses: actions/upload-artifact@v4
+        with:
+          name: iraq-car-znz-site
+          path: site/
+          if-no-files-found: error
